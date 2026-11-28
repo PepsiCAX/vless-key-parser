@@ -1,0 +1,49 @@
+name: Update Happ VLESS subscription
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-happ-subscription
+  cancel-in-progress: false
+
+jobs:
+  update-subscription:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Fetch and parse VLESS keys
+        run: |
+          python vless_parser.py \
+            --url https://raw.githubusercontent.com/tiagorrg/vless-checker/refs/heads/main/docs/keys.json \
+            --output-dir build/parser
+          mkdir -p docs
+          test -s build/parser/all.txt
+          cp build/parser/all.txt docs/parser.txt
+
+      - name: Commit updated subscription
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/parser.txt
+
+          if git diff --cached --quiet; then
+            echo "Subscription is unchanged."
+          else
+            git commit -m "Update Happ VLESS subscription"
+            git push
+          fi
+          
